@@ -1,0 +1,9 @@
+*
+!.gitignore
+!README.md
+!vercel.json
+!gerar_audio.py
+!material.enc
+!automacao/
+!automacao/rodar.py
+!automacao/material.sh
