@@ -1,12 +1,15 @@
 import crypto from 'node:crypto';
 import { getDocument, setDocument } from '../../server/lib/firebaseRest.js';
 
+// Impressao digital (SHA-256) da senha aleatoria de 256 bits do robo. A senha em si
+// fica apenas no GitHub Actions. Para trocar: gere outra senha e atualize este valor.
+const SECRET_SHA256 = '93bd57fc1cbc7c0171e990f10d15339bb82282d5157b2452fd3c0d7414a60bd3';
+
 const isAuthorized = (request) => {
-  const secret = process.env.AUDIO_PUBLISH_SECRET || '';
   const authorization = request.headers.authorization || '';
-  if (secret.length < 32 || !authorization.startsWith('Bearer ')) return false;
-  const hash = (value) => crypto.createHash('sha256').update(value).digest();
-  return crypto.timingSafeEqual(hash(authorization.slice(7)), hash(secret));
+  if (!authorization.startsWith('Bearer ')) return false;
+  const received = crypto.createHash('sha256').update(authorization.slice(7)).digest();
+  return crypto.timingSafeEqual(received, Buffer.from(SECRET_SHA256, 'hex'));
 };
 
 const isValidDate = (date) => {
