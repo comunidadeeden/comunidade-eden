@@ -1,0 +1,58 @@
+name: Audio diario
+# So usa o branch audio-diario. Nao altera o main nem dispara deploy do site.
+on:
+  schedule: # UTC. Sempre prepara o audio do dia seguinte (Brasilia).
+    - cron: "3 11 * * *" # 08h03
+    - cron: "3 14 * * *" # 11h03, so age se a anterior falhou
+    - cron: "3 23 * * *" # 20h03, ultima tentativa
+  workflow_dispatch:
+    inputs:
+      data:
+        description: "AAAA-MM-DD (vazio = amanha)"
+        required: false
+concurrency:
+  group: audio-diario
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+      WP_URL: ${{ secrets.WP_URL }}
+      WP_USER: ${{ secrets.WP_USER }}
+      WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+      AUDIO_PUBLISH_SECRET: ${{ secrets.AUDIO_PUBLISH_SECRET }}
+      AUDIO_MATERIAL_KEY: ${{ secrets.AUDIO_MATERIAL_KEY }}
+      EDEN_PUBLISH_URL: https://www.comunidadeeden.com.br/api/audio/publish
+      DATA: ${{ inputs.data }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: audio-diario
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install anthropic
+      - run: ./automacao/material.sh abrir
+      - name: Gerar e publicar
+        run: |
+          if [ -n "$DATA" ]; then
+            python automacao/rodar.py --data "$DATA"
+          else
+            python automacao/rodar.py
+          fi
+      - name: Guardar historico criptografado
+        run: |
+          if grep -q . <(find saidas -name texto-robo.txt -mmin -60); then
+            ./automacao/material.sh fechar
+            git add material.enc
+            git config user.name audio-diario
+            git config user.email audio-diario@users.noreply.github.com
+            git commit -m "Atualiza historico do audio diario"
+            git push origin audio-diario
+          fi
