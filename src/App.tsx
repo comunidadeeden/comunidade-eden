@@ -1481,6 +1481,31 @@ export default function App() {
   const [todayChallenge, setTodayChallenge] = useState<DailyChallenge | null>(null);
   const [allAudios, setAllAudios] = useState<DailyAudio[]>([]);
   const [editingAudio, setEditingAudio] = useState<DailyAudio | null>(null);
+  const [audioScripts, setAudioScripts] = useState<Record<string, string>>({});
+  const [openAudioScript, setOpenAudioScript] = useState<string | null>(null);
+
+  const toggleAudioScript = async (date: string) => {
+    if (openAudioScript === date) {
+      setOpenAudioScript(null);
+      return;
+    }
+    setOpenAudioScript(date);
+    if (audioScripts[date] !== undefined && audioScripts[date] !== '__erro__') return;
+    setAudioScripts(prev => { const next = { ...prev }; delete next[date]; return next; });
+    try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (!idToken) throw new Error('Sessão expirada.');
+      const response = await fetch(`/api/audio/publish?script=1&date=${encodeURIComponent(date)}`, {
+        headers: { 'Authorization': `Bearer ${idToken}` }
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Não foi possível carregar o texto.');
+      setAudioScripts(prev => ({ ...prev, [date]: result.script || '' }));
+    } catch (error) {
+      console.warn('Could not load audio script:', error);
+      setAudioScripts(prev => ({ ...prev, [date]: '__erro__' }));
+    }
+  };
   const [rankingUsers, setRankingUsers] = useState<UserProfile[]>([]);
   const [monthlyRankingUsers, setMonthlyRankingUsers] = useState<MonthlyRankingUser[]>([]);
   const [rankingMode, setRankingMode] = useState<'geral' | 'mensal'>('mensal');
@@ -3866,6 +3891,23 @@ export default function App() {
                 <h4 className="text-xl font-bold text-white mb-2">{audio.title}</h4>
                 {audio.description && <p className="text-gray-400 text-sm mb-4 max-w-3xl">{audio.description}</p>}
                 <p className="text-gray-500 text-xs truncate max-w-2xl">{audio.audioUrl}</p>
+                <button
+                  onClick={() => toggleAudioScript(audio.date)}
+                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-black uppercase tracking-widest text-[#4bd3ff] hover:bg-white/10 transition-colors"
+                >
+                  <FileText size={14} />
+                  {openAudioScript === audio.date ? 'Esconder texto' : 'Ver texto'}
+                </button>
+                {openAudioScript === audio.date && (
+                  <div className="mt-4 max-w-3xl rounded-xl bg-black/40 border border-white/10 p-5">
+                    {audioScripts[audio.date] === undefined && <p className="text-gray-400 text-sm">Carregando texto...</p>}
+                    {audioScripts[audio.date] === '__erro__' && <p className="text-red-400 text-sm">Não foi possível carregar o texto. Tente de novo.</p>}
+                    {audioScripts[audio.date] === '' && <p className="text-gray-400 text-sm">Este áudio não tem texto salvo. Só os áudios feitos pelo robô têm.</p>}
+                    {audioScripts[audio.date] && audioScripts[audio.date] !== '__erro__' && (
+                      <p className="text-gray-200 text-sm leading-relaxed whitespace-pre-line">{audioScripts[audio.date]}</p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )})}
