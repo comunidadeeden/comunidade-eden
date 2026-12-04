@@ -188,7 +188,7 @@ def main():
         sys.exit("O áudio saiu curto demais. Nada foi publicado.")
     url = hospedar(mp3, data)
     corpo = {"date": data_br, "title": r["titulo"], "subtitle": "Mensagem Diária • O Despertar",
-             "description": r["descricao"], "audioUrl": url}
+             "description": r["descricao"], "audioUrl": url, "script": r["texto"].strip()}
     try:
         http(os.environ["EDEN_PUBLISH_URL"], "POST", json.dumps(corpo).encode(), Authorization=auth_eden(),
              Content_Type="application/json")
